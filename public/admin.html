@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜀道山·管理后台</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { padding: 10px; }
+    .admin-container { max-width: 600px; margin: 0 auto; }
+    .admin-header { text-align: center; padding: 20px 0; }
+    .admin-header h1 { font-size: 20px; letter-spacing: 4px; }
+    .admin-header p { font-size: 12px; color: #7a6a50; margin-top: 4px; }
+    .section { margin-bottom: 24px; }
+    .section-title { font-size: 16px; font-weight: 700; letter-spacing: 2px; margin-bottom: 12px; color: #d4a853; }
+    .booking-card { border: 1px solid rgba(212,168,83,0.15); border-radius: 10px; padding: 14px; margin-bottom: 10px; background: rgba(255,255,255,0.02); }
+    .booking-card .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .booking-card .name { font-size: 16px; font-weight: 700; }
+    .booking-card .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+    .badge.confirmed { background: rgba(74,222,128,0.1); color: #4ade80; }
+    .badge.cancelled { background: rgba(239,68,68,0.1); color: #ef4444; }
+    .booking-card .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 13px; color: #c4b598; }
+    .booking-card .meta span { padding: 2px 0; }
+    .booking-card .meta .label { color: #7a6a50; }
+    .booking-card .secret-tag { margin-top: 8px; display: inline-block; padding: 4px 12px; background: rgba(212,168,83,0.1); border: 1px solid rgba(212,168,83,0.2); border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 4px; color: #f5d68a; }
+    .booking-card .actions { margin-top: 10px; display: flex; gap: 8px; }
+    .booking-card .actions button { padding: 6px 14px; border: 1px solid rgba(212,168,83,0.3); background: transparent; color: #c4b598; border-radius: 6px; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .booking-card .actions button:hover { border-color: #d4a853; color: #d4a853; }
+    .booking-card .actions button.danger { border-color: rgba(239,68,68,0.3); color: #ef4444; }
+    .booking-card .actions button.danger:hover { border-color: #ef4444; }
+    .empty { text-align: center; color: #5a4a3a; padding: 30px; font-size: 14px; }
+    .refresh-btn { display: block; width: 100%; padding: 12px; background: rgba(212,168,83,0.1); border: 1px solid rgba(212,168,83,0.2); color: #d4a853; border-radius: 8px; font-family: inherit; font-size: 14px; cursor: pointer; letter-spacing: 2px; margin-bottom: 20px; }
+    .refresh-btn:hover { background: rgba(212,168,83,0.15); }
+    .stats-bar { display: flex; gap: 10px; margin-bottom: 16px; }
+    .stat-box { flex: 1; text-align: center; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(212,168,83,0.1); border-radius: 8px; }
+    .stat-box .num { font-size: 24px; font-weight: 900; color: #f5d68a; }
+    .stat-box .lbl { font-size: 11px; color: #7a6a50; margin-top: 4px; }
+    .login-box { max-width: 300px; margin: 100px auto; text-align: center; }
+    .login-box input { width: 100%; padding: 12px; margin-bottom: 16px; background: rgba(255,255,255,0.05); border: 1px solid rgba(212,168,83,0.2); border-radius: 8px; color: #e8d5b7; font-family: inherit; font-size: 15px; text-align: center; outline: none; }
+    .login-box input:focus { border-color: #d4a853; }
+  </style>
+</head>
+<body>
+  <div class="admin-container" id="adminApp">
+    <!-- 登录 -->
+    <div id="loginPage">
+      <div class="login-box">
+        <h1 style="font-size:20px;letter-spacing:4px;margin-bottom:24px;">🔐 管理后台</h1>
+        <input type="password" id="adminKeyInput" placeholder="输入管理密码">
+        <button class="btn-primary" onclick="login()">进入后台</button>
+      </div>
+    </div>
+
+    <!-- 主界面 -->
+    <div id="mainPage" style="display:none">
+      <div class="admin-header">
+        <h1>📋 暗号酒馆 · 管理后台</h1>
+        <p>预约数据实时查看</p>
+      </div>
+
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-box"><div class="num">-</div><div class="lbl">今日预约</div></div>
+        <div class="stat-box"><div class="num">-</div><div class="lbl">已确认</div></div>
+        <div class="stat-box"><div class="num">-</div><div class="lbl">剩余桌数</div></div>
+      </div>
+
+      <button class="refresh-btn" onclick="loadData()">🔄 刷新数据</button>
+
+      <div class="section">
+        <div class="section-title">📋 今日预约</div>
+        <div id="todayList"><div class="empty">加载中 ...</div></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">📜 历史记录</div>
+        <div id="historyList"><div class="empty">加载中 ...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminKey = localStorage.getItem('adminKey') || '';
+
+    function login() {
+      adminKey = document.getElementById('adminKeyInput').value;
+      localStorage.setItem('adminKey', adminKey);
+      loadData();
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { 'X-Admin-Key': adminKey, ...opts.headers };
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 401) {
+        document.getElementById('loginPage').style.display = 'block';
+        document.getElementById('mainPage').style.display = 'none';
+        document.getElementById('adminKeyInput').value = '';
+        return null;
+      }
+      return res.json();
+    }
+
+    async function loadData() {
+      const data = await api('/api/admin');
+      if (!data) return;
+
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('mainPage').style.display = 'block';
+
+      const today = data.today || [];
+      const confirmed = today.filter(b => b.status === 'confirmed');
+      document.querySelector('#statsBar .stat-box:nth-child(1) .num').textContent = today.length;
+      document.querySelector('#statsBar .stat-box:nth-child(2) .num').textContent = confirmed.length;
+      document.querySelector('#statsBar .stat-box:nth-child(3) .num').textContent = Math.max(0, 10 - confirmed.length);
+
+      document.getElementById('todayList').innerHTML = today.length === 0
+        ? '<div class="empty">今日暂无预约</div>'
+        : today.map(b => cardHTML(b)).join('');
+
+      document.getElementById('historyList').innerHTML = (!data.history || data.history.length === 0)
+        ? '<div class="empty">暂无历史记录</div>'
+        : data.history.map(b => cardHTML(b)).join('');
+    }
+
+    function cardHTML(b) {
+      return `<div class="booking-card">
+        <div class="header">
+          <span class="name">${b.name}</span>
+          <span class="badge ${b.status}">${b.status === 'confirmed' ? '已确认' : '已取消'}</span>
+        </div>
+        <div class="secret-tag">🕯️ ${b.secret}</div>
+        <div class="meta" style="margin-top:8px">
+          <span><span class="label">入座</span> ${b.seat}</span>
+          <span><span class="label">人数</span> ${b.people}位</span>
+          <span><span class="label">时间</span> ${b.time}</span>
+          <span><span class="label">辣度</span> ${b.spicy || '-'}</span>
+          <span><span class="label">手机</span> ${b.phone}</span>
+          <span><span class="label">编号</span> #${b.id}</span>
+        </div>
+        ${b.note ? `<div style="font-size:12px;color:#7a6a50;margin-top:6px">📝 ${b.note}</div>` : ''}
+        ${b.status === 'confirmed' ? `
+        <div class="actions"><button class="danger" onclick="changeStatus('${b.id}','cancelled')">取消预约</button></div>` : ''}
+      </div>`;
+    }
+
+    async function changeStatus(id, status) {
+      if (!confirm('确定要取消这个预约吗？')) return;
+      await api('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status })
+      });
+      loadData();
+    }
+
+    // 自动登录
+    if (adminKey) loadData();
+  </script>
+</body>
+</html>
